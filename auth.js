@@ -300,6 +300,7 @@ onAuthStateChanged(auth, async user => {
   form.hidden = !!user;
   dashboard.hidden = !user;
   sellerSection.hidden = !user;
+  if (user) dashboard.append(sellerSection);
   adminDashboard.hidden = true;
   adminSellers.hidden = true;
   if (user) {
