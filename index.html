@@ -56,7 +56,7 @@
       <form id="seller-application-form" class="seller-form">
         <label for="seller-business">Business / Shop name</label><input id="seller-business" required maxlength="100">
         <label for="seller-phone">Contact phone</label><input id="seller-phone" type="tel" required minlength="10" maxlength="15" pattern="[0-9+ -]{10,15}">
-        <label for="seller-gst">GSTIN (required)</label><input id="seller-gst" maxlength="15" minlength="15" pattern="[0-9A-Z]{15}" title="Enter a valid 15-character GSTIN in capital letters" required>
+        <label for="seller-gst">GSTIN (optional — leave blank if not registered)</label><input id="seller-gst" maxlength="15" minlength="15" pattern="[0-9A-Z]{15}" title="If you have a GSTIN, enter its 15 characters in capital letters">
         <label for="seller-address">Business address</label><textarea id="seller-address" required minlength="10" maxlength="500"></textarea>
         <button id="seller-apply-button" type="submit">Submit seller application</button>
       </form>
