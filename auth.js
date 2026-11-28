@@ -31,6 +31,13 @@ const adminOrdersMessage = document.getElementById("admin-orders-message");
 const adminOrdersList = document.getElementById("admin-orders-list");
 const accountUid = document.getElementById("account-uid");
 const roleMessage = document.getElementById("account-role-message");
+const sellerSection = document.getElementById("seller-section");
+const sellerForm = document.getElementById("seller-application-form");
+const sellerApplyButton = document.getElementById("seller-apply-button");
+const sellerApplicationStatus = document.getElementById("seller-application-status");
+const adminSellers = document.getElementById("admin-sellers");
+const sellerAdminMessage = document.getElementById("seller-admin-message");
+const sellerAdminList = document.getElementById("seller-admin-list");
 let createMode = false;
 const allowedStatuses = ["Pending", "Processing", "Shipped", "Delivered", "Cancelled"];
 
@@ -176,6 +183,88 @@ async function loadAdminOrders() {
       : "Could not load orders. Please try again.";
   }
 }
+
+async function submitSellerApplication(event) {
+  event.preventDefault();
+  const user = auth.currentUser;
+  if (!user) return;
+  sellerApplyButton.disabled = true;
+  sellerApplicationStatus.textContent = "Submitting application...";
+  try {
+    await addDoc(collection(db, "sellerApplications"), {
+      userId: user.uid, email: user.email || "",
+      businessName: document.getElementById("seller-business").value.trim(),
+      phone: document.getElementById("seller-phone").value.trim(),
+      gstNumber: document.getElementById("seller-gst").value.trim(),
+      address: document.getElementById("seller-address").value.trim(),
+      status: "Pending", createdAt: serverTimestamp()
+    });
+    sellerForm.reset();
+    sellerApplicationStatus.textContent = "Application submitted. Waiting for admin approval.";
+  } catch (error) {
+    console.error("Seller application failed:", error);
+    sellerApplicationStatus.textContent = error.code === "permission-denied"
+      ? "Firestore rules for seller applications need to be published first."
+      : "Could not submit application. Please try again.";
+  } finally { sellerApplyButton.disabled = false; }
+}
+
+function renderSellerApplication(item) {
+  const card = document.createElement("article");
+  card.className = "admin-order-item";
+  const title = document.createElement("strong");
+  title.textContent = item.businessName || "Seller application";
+  const details = document.createElement("span");
+  details.textContent = (item.email || "") + " · " + (item.phone || "") + " · GSTIN: " + (item.gstNumber || "Not provided");
+  const address = document.createElement("small");
+  address.textContent = item.address || "";
+  const state = document.createElement("small");
+  state.textContent = "Status: " + (item.status || "Pending");
+  card.append(title, details, address, state);
+  if ((item.status || "Pending") === "Pending") {
+    const actions = document.createElement("div");
+    actions.className = "admin-order-controls";
+    ["Approved", "Rejected"].forEach(nextStatus => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = nextStatus;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await updateDoc(doc(db, "sellerApplications", item.id), { status: nextStatus });
+          state.textContent = "Status: " + nextStatus;
+          actions.remove();
+        } catch (error) {
+          console.error("Seller review failed:", error);
+          state.textContent = "Could not update. Check Firestore rules.";
+          button.disabled = false;
+        }
+      });
+      actions.append(button);
+    });
+    card.append(actions);
+  }
+  return card;
+}
+
+async function loadSellerApplications() {
+  sellerAdminList.replaceChildren();
+  sellerAdminMessage.textContent = "Loading applications...";
+  try {
+    const snapshot = await getDocs(collection(db, "sellerApplications"));
+    if (snapshot.empty) { sellerAdminMessage.textContent = "No seller applications yet."; return; }
+    const items = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    sellerAdminMessage.textContent = items.length + " application(s).";
+    items.forEach(item => sellerAdminList.append(renderSellerApplication(item)));
+  } catch (error) {
+    console.error("Could not load seller applications:", error);
+    sellerAdminMessage.textContent = error.code === "permission-denied"
+      ? "Seller application Firestore rules are not published yet."
+      : "Could not load seller applications.";
+  }
+}
+
+sellerForm.addEventListener("submit", submitSellerApplication);
 
 async function checkAccountRole(user) {
   adminDashboard.hidden = true;
