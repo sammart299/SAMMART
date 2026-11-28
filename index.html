@@ -51,6 +51,22 @@
       <p class="demo-warning">Admin access is granted only by a trusted project owner in Firebase. Do not share your account password or UID publicly.</p>
     </section>
 
+    <section id="seller-section" class="dashboard" hidden>
+      <div class="dashboard-heading"><p class="eyebrow">SELLER CENTRE</p><h2>Seller Registration</h2><p>Apply to sell on SAMMART. Admin approval is required.</p></div>
+      <form id="seller-application-form" class="seller-form">
+        <label for="seller-business">Business / Shop name</label><input id="seller-business" required maxlength="100">
+        <label for="seller-phone">Contact phone</label><input id="seller-phone" type="tel" required minlength="10" maxlength="15" pattern="[0-9+ -]{10,15}">
+        <label for="seller-gst">GSTIN (if applicable)</label><input id="seller-gst" maxlength="15">
+        <label for="seller-address">Business address</label><textarea id="seller-address" required minlength="10" maxlength="500"></textarea>
+        <button id="seller-apply-button" type="submit">Submit seller application</button>
+      </form>
+      <p id="seller-application-status" class="orders-message" role="status"></p>
+    </section>
+    <section id="admin-sellers" class="admin-dashboard" hidden>
+      <div class="dashboard-heading"><p class="eyebrow">SELLER MANAGEMENT</p><h2>Seller Applications</h2><p>Review seller requests.</p></div>
+      <p id="seller-admin-message" class="orders-message" role="status">Loading applications...</p>
+      <div id="seller-admin-list" class="admin-orders-list"></div>
+    </section>
     <section id="checkout-panel" class="checkout-panel" hidden aria-labelledby="checkout-title">
       <div class="checkout-heading"><p class="eyebrow">SECURE CHECKOUT DEMO</p><h2 id="checkout-title">Your cart</h2></div>
       <div id="cart-items" class="cart-items"></div>
