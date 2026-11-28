@@ -270,6 +270,7 @@ sellerForm.addEventListener("submit", submitSellerApplication);
 
 async function checkAccountRole(user) {
   adminDashboard.hidden = true;
+  adminSellers.hidden = true;
   accountUid.textContent = user.uid;
   roleMessage.textContent = "Checking account role...";
   try {
@@ -277,7 +278,8 @@ async function checkAccountRole(user) {
     if (roleSnapshot.exists() && roleSnapshot.data().role === "admin") {
       roleMessage.textContent = "Admin access enabled.";
       adminDashboard.hidden = false;
-      await loadAdminOrders();
+      adminSellers.hidden = false;
+      await Promise.all([loadAdminOrders(), loadSellerApplications()]);
     } else {
       roleMessage.textContent = "Customer account. Admin access has not been assigned.";
     }
@@ -297,7 +299,9 @@ onAuthStateChanged(auth, async user => {
   document.getElementById("account-signed-in").hidden = !user;
   form.hidden = !!user;
   dashboard.hidden = !user;
+  sellerSection.hidden = !user;
   adminDashboard.hidden = true;
+  adminSellers.hidden = true;
   if (user) {
     document.getElementById("account-user").textContent = user.email || "Signed in";
     dashboardEmail.textContent = user.email || "Email not available";
