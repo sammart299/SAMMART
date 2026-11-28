@@ -12,7 +12,9 @@ import {
   getDocs,
   query,
   where,
-  updateDoc
+  updateDoc,
+  addDoc,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const form = document.getElementById("account-form");
