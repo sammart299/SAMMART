@@ -34,6 +34,7 @@ const adminOrdersList = document.getElementById("admin-orders-list");
 const accountUid = document.getElementById("account-uid");
 const roleMessage = document.getElementById("account-role-message");
 const sellerSection = document.getElementById("seller-section");
+const sellerDashboard = document.getElementById("seller-dashboard");
 const sellerForm = document.getElementById("seller-application-form");
 const sellerApplyButton = document.getElementById("seller-apply-button");
 const sellerApplicationStatus = document.getElementById("seller-application-status");
@@ -271,24 +272,37 @@ sellerForm.addEventListener("submit", submitSellerApplication);
 async function checkAccountRole(user) {
   adminDashboard.hidden = true;
   adminSellers.hidden = true;
+  sellerDashboard.hidden = true;
   accountUid.textContent = user.uid;
   roleMessage.textContent = "Checking account role...";
   try {
-    // Only the separately configured SAMMART admin account may see admin tools.
-    // Never grant admin UI based on a customer profile document.
+    // Admin UI is restricted to the separately configured admin account.
     const isAdminAccount = user.uid === "lo50SndtgPWLj9GMksBRxYth6d93";
     if (isAdminAccount) {
       roleMessage.textContent = "Admin access enabled.";
       adminDashboard.hidden = false;
       adminSellers.hidden = false;
+      sellerSection.hidden = true;
       await Promise.all([loadAdminOrders(), loadSellerApplications()]);
+      return;
+    }
+
+    // Seller access is displayed only when the trusted users/{uid} document
+    // already contains role: "seller". Approval alone does not grant this role.
+    const profile = await getDoc(doc(db, "users", user.uid));
+    const role = profile.exists() ? profile.data().role : "";
+    if (role === "seller") {
+      roleMessage.textContent = "Seller account active.";
+      sellerDashboard.hidden = false;
+      sellerSection.hidden = true;
     } else {
-      roleMessage.textContent = "Customer account. Admin access has not been assigned.";
+      roleMessage.textContent = "Customer account. Seller access is not active yet.";
+      sellerSection.hidden = false;
     }
   } catch (error) {
     console.error("Role check failed:", error);
     roleMessage.textContent = error.code === "permission-denied"
-      ? "Role check is waiting for Firestore Rules setup."
+      ? "Account role cannot be read. Check the user's Firestore read permission."
       : "Could not check account role.";
   }
 }
