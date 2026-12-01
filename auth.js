@@ -274,8 +274,10 @@ async function checkAccountRole(user) {
   accountUid.textContent = user.uid;
   roleMessage.textContent = "Checking account role...";
   try {
-    const roleSnapshot = await getDoc(doc(db, "users", user.uid));
-    if (roleSnapshot.exists() && roleSnapshot.data().role === "admin") {
+    // Only the separately configured SAMMART admin account may see admin tools.
+    // Never grant admin UI based on a customer profile document.
+    const isAdminAccount = user.uid === "lo50SndtgPWLj9GMksBRxYth6d93";
+    if (isAdminAccount) {
       roleMessage.textContent = "Admin access enabled.";
       adminDashboard.hidden = false;
       adminSellers.hidden = false;
