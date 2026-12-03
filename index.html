@@ -64,7 +64,20 @@
     </section>
     <section id="seller-dashboard" class="dashboard" hidden aria-labelledby="seller-dashboard-title">
       <div class="dashboard-heading"><p class="eyebrow">SELLER CENTRE</p><h2 id="seller-dashboard-title">Seller Dashboard</h2><p>Your seller account is active.</p></div>
-      <article class="dashboard-card"><h3>Seller access</h3><p id="seller-dash-message">Your seller role is active. Product listing and image uploads are not connected yet.</p></article>
+      <article class="dashboard-card seller-tools">
+        <h3>Add a product</h3>
+        <p id="seller-dash-message">List a product for the SAMMART catalogue.</p>
+        <form id="seller-product-form" class="seller-form">
+          <label for="product-name">Product name</label><input id="product-name" required maxlength="100">
+          <label for="product-category">Category</label><input id="product-category" required maxlength="60">
+          <label for="product-price">Price (₹)</label><input id="product-price" type="number" min="1" step="0.01" required>
+          <label for="product-description">Description</label><textarea id="product-description" required minlength="10" maxlength="1000"></textarea>
+          <label for="product-image">Product image</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <small>Image formats: JPG, PNG or WebP. Maximum 5 MB.</small>
+          <button id="product-submit" type="submit">Add product</button>
+          <p id="product-form-status" role="status" aria-live="polite"></p>
+        </form>
+      </article>
     </section>
     <section id="admin-sellers" class="admin-dashboard" hidden>
       <div class="dashboard-heading"><p class="eyebrow">SELLER MANAGEMENT</p><h2>Seller Applications</h2><p>Review seller requests.</p></div>
