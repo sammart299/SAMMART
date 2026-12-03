@@ -290,7 +290,7 @@ async function checkAccountRole(user) {
     // Seller access is displayed only when the trusted users/{uid} document
     // already contains role: "seller". Approval alone does not grant this role.
     const profile = await getDoc(doc(db, "users", user.uid));
-    const role = profile.exists() ? profile.data().role : "";
+    const role = profile.exists() ? String(profile.data().role || "").trim().toLowerCase() : "";
     if (role === "seller") {
       roleMessage.textContent = "Seller account active.";
       sellerDashboard.hidden = false;
