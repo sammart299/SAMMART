@@ -1,6 +1,7 @@
-import { auth, db } from "./firebase.js";
+import { auth, db, storage } from "./firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { addDoc, collection, getDocs, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js";
 
 const grid = document.getElementById("product-grid");
 const searchForm = document.getElementById("search-form");
@@ -16,6 +17,91 @@ const placeOrderButton = document.getElementById("place-order");
 const cart = [];
 
 document.getElementById("year").textContent = new Date().getFullYear();
+const sellerProductForm = document.getElementById("seller-product-form");
+const productFormStatus = document.getElementById("product-form-status");
+const productSubmit = document.getElementById("product-submit");
+
+async function loadProducts() {
+  try {
+    const snapshot = await getDocs(query(collection(db, "products"), where("status", "==", "Active")));
+    if (snapshot.empty) return;
+    grid.replaceChildren();
+    snapshot.docs.forEach(item => {
+      const p = item.data();
+      const card = document.createElement("article");
+      card.className = "product-card";
+      const img = document.createElement("img");
+      img.className = "product-photo";
+      img.src = p.imageUrl;
+      img.alt = p.name || "Product";
+      const info = document.createElement("div");
+      info.className = "product-info";
+      const category = document.createElement("span");
+      category.className = "category";
+      category.textContent = p.category || "General";
+      const title = document.createElement("h3");
+      title.textContent = p.name || "Product";
+      const price = document.createElement("p");
+      price.className = "price";
+      price.textContent = "₹" + Number(p.price || 0).toFixed(2);
+      const button = document.createElement("button");
+      button.className = "add-button";
+      button.type = "button";
+      button.textContent = "Add to cart";
+      info.append(category, title, price, button);
+      card.append(img, info);
+      grid.append(card);
+    });
+    document.getElementById("result-count").textContent = snapshot.size + " product(s)";
+  } catch (error) {
+    console.warn("Product catalogue not available yet:", error);
+  }
+}
+
+if (sellerProductForm) sellerProductForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  const file = document.getElementById("product-image").files[0];
+  const name = document.getElementById("product-name").value.trim();
+  const category = document.getElementById("product-category").value.trim();
+  const price = Number(document.getElementById("product-price").value);
+  const description = document.getElementById("product-description").value.trim();
+  if (!user) { productFormStatus.textContent = "Please sign in first."; return; }
+  if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    productFormStatus.textContent = "Choose a JPG, PNG or WebP image under 5 MB.";
+    return;
+  }
+  if (!name || !category || !description || !Number.isFinite(price) || price <= 0) {
+    productFormStatus.textContent = "Please enter valid product details.";
+    return;
+  }
+  productSubmit.disabled = true;
+  productFormStatus.textContent = "Uploading image and saving product...";
+  try {
+    const imageRef = ref(storage, "products/" + user.uid + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_"));
+    await uploadBytes(imageRef, file, { contentType: file.type });
+    const imageUrl = await getDownloadURL(imageRef);
+    await addDoc(collection(db, "products"), {
+      sellerId: user.uid, name, category, description, price, imageUrl,
+      status: "Active", createdAt: serverTimestamp()
+    });
+    sellerProductForm.reset();
+    productFormStatus.textContent = "Product added successfully.";
+    await loadProducts();
+  } catch (error) {
+    console.error("Product save failed:", error);
+    productFormStatus.textContent = error.code === "storage/unauthorized" || error.code === "permission-denied"
+      ? "Permission denied. Firebase Storage and Firestore rules must allow approved sellers."
+      : error.code === "storage/unknown" || error.code === "storage/bucket-not-found"
+      ? "Firebase Storage is not ready. Check Storage setup and billing."
+      : "Could not add product. Check Firebase Storage setup.";
+  } finally {
+    productSubmit.disabled = false;
+  }
+});
+
+loadProducts();
+
 
 function total() {
   return cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
