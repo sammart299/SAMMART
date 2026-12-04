@@ -1,7 +1,9 @@
 import { auth, db, storage } from "./firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { addDoc, collection, getDocs, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js";
+
+const CLOUDINARY_CLOUD_NAME = "lhoyi9kt";
+const CLOUDINARY_UPLOAD_PRESET = "sammart_products";
 
 const grid = document.getElementById("product-grid");
 const searchForm = document.getElementById("search-form");
@@ -58,6 +60,21 @@ async function loadProducts() {
   }
 }
 
+async function uploadProductImage(file) {
+  const data = new FormData();
+  data.append("file", file);
+  data.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+    { method: "POST", body: data }
+  );
+  const result = await response.json();
+  if (!response.ok || !result.secure_url) {
+    throw new Error(result.error?.message || "Cloudinary image upload failed.");
+  }
+  return result.secure_url;
+}
+
 if (sellerProductForm) sellerProductForm.addEventListener("submit", async event => {
   event.preventDefault();
   const user = auth.currentUser;
@@ -76,11 +93,10 @@ if (sellerProductForm) sellerProductForm.addEventListener("submit", async event 
     return;
   }
   productSubmit.disabled = true;
-  productFormStatus.textContent = "Uploading image and saving product...";
+  productFormStatus.textContent = "Uploading product image...";
   try {
-    const imageRef = ref(storage, "products/" + user.uid + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_"));
-    await uploadBytes(imageRef, file, { contentType: file.type });
-    const imageUrl = await getDownloadURL(imageRef);
+    const imageUrl = await uploadProductImage(file);
+    productFormStatus.textContent = "Image uploaded. Saving product details...";
     await addDoc(collection(db, "products"), {
       sellerId: user.uid, name, category, description, price, imageUrl,
       status: "Active", createdAt: serverTimestamp()
@@ -90,11 +106,9 @@ if (sellerProductForm) sellerProductForm.addEventListener("submit", async event 
     await loadProducts();
   } catch (error) {
     console.error("Product save failed:", error);
-    productFormStatus.textContent = error.code === "storage/unauthorized" || error.code === "permission-denied"
-      ? "Permission denied. Firebase Storage and Firestore rules must allow approved sellers."
-      : error.code === "storage/unknown" || error.code === "storage/bucket-not-found"
-      ? "Firebase Storage is not ready. Check Storage setup and billing."
-      : "Could not add product. Check Firebase Storage setup.";
+    productFormStatus.textContent = error.code === "permission-denied"
+      ? "Image uploaded, but Firestore denied saving the product. Secure products rules need to be enabled."
+      : error.message || "Could not add product. Please try again.";
   } finally {
     productSubmit.disabled = false;
   }
