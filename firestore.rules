@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userRole() == 'admin';
+    }
+
+    function isSeller() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userRole() in ['seller', 'Seller'];
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if signedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'userId', 'productName', 'totalAmount', 'status',
+          'createdAt', 'customerName', 'phone', 'address', 'itemsCount'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'userId', 'productName', 'totalAmount', 'status',
+          'createdAt', 'customerName', 'phone', 'address', 'itemsCount'
+        ])
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount >= 0
+        && request.resource.data.itemsCount is int
+        && request.resource.data.itemsCount >= 1;
+
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in [
+          'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'
+        ];
+
+      allow delete: if false;
+    }
+
+    match /sellerApplications/{applicationId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.keys().hasAll([
+          'userId', 'email', 'businessName', 'phone',
+          'gstNumber', 'address', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'userId', 'email', 'businessName', 'phone',
+          'gstNumber', 'address', 'status', 'createdAt'
+        ])
+        && request.resource.data.createdAt == request.time;
+
+      allow get: if signedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['Approved', 'Rejected'];
+
+      allow delete: if false;
+    }
+
+    match /products/{productId} {
+      // Active products are public. Sellers can read their own products; admins can read all.
+      allow get, list: if resource.data.status == 'Active'
+        || isAdmin()
+        || (isSeller() && resource.data.sellerId == request.auth.uid);
+
+      allow create: if isSeller()
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'sellerId', 'name', 'category', 'description',
+          'price', 'imageUrl', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'sellerId', 'name', 'category', 'description',
+          'price', 'imageUrl', 'status', 'createdAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.category is string
+        && request.resource.data.description is string
+        && request.resource.data.price is number
+        && request.resource.data.price > 0
+        && request.resource.data.imageUrl is string
+        && request.resource.data.status == 'Active'
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAdmin()
+        || (isSeller()
+          && resource.data.sellerId == request.auth.uid
+          && request.resource.data.sellerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'category', 'description', 'price', 'imageUrl', 'status'
+          ])
+          && request.resource.data.status in ['Active', 'Inactive']);
+
+      allow delete: if isAdmin()
+        || (isSeller() && resource.data.sellerId == request.auth.uid);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
