@@ -25,13 +25,23 @@ const productSubmit = document.getElementById("product-submit");
 
 async function loadProducts() {
   try {
-    const snapshot = await getDocs(query(collection(db, "products"), where("status", "==", "Active")));
-    if (snapshot.empty) return;
+    const snapshot = await getDocs(query(collection(db, "products"), where("active", "==", true)));
+    if (snapshot.empty) {
+      grid.replaceChildren();
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "No products listed yet. Please check back soon.";
+      grid.append(empty);
+      document.getElementById("result-count").textContent = "0 products";
+      return;
+    }
     grid.replaceChildren();
     snapshot.docs.forEach(item => {
       const p = item.data();
       const card = document.createElement("article");
       card.className = "product-card";
+      card.dataset.productName = p.name || "Product";
+      card.dataset.productPrice = String(Number(p.price) || 0);
       const img = document.createElement("img");
       img.className = "product-photo";
       img.src = p.imageUrl;
@@ -99,7 +109,7 @@ if (sellerProductForm) sellerProductForm.addEventListener("submit", async event 
     productFormStatus.textContent = "Image uploaded. Saving product details...";
     await addDoc(collection(db, "products"), {
       sellerId: user.uid, name, category, description, price, imageUrl,
-      status: "Active", createdAt: serverTimestamp()
+      active: true, status: "Active", createdAt: serverTimestamp()
     });
     sellerProductForm.reset();
     productFormStatus.textContent = "Product added successfully.";
@@ -128,7 +138,7 @@ function renderCart() {
 
   if (!cart.length) {
     const empty = document.createElement("p");
-    empty.textContent = "Your cart is empty. Add the demo product to continue.";
+    empty.textContent = "Your cart is empty. Add a product to continue.";
     cartItems.append(empty);
   }
 
@@ -157,10 +167,11 @@ function renderCart() {
 grid.addEventListener("click", event => {
   if (!event.target.matches(".add-button")) return;
   const card = event.target.closest(".product-card");
-  const name = card.querySelector("h3")?.textContent.trim() || "Demo product";
+  const name = card.dataset.productName || card.querySelector("h3")?.textContent.trim() || "Product";
+  const price = Number(card.dataset.productPrice) || 0;
   const existing = cart.find(item => item.name === name);
   if (existing) existing.quantity += 1;
-  else cart.push({ name, price: 0, quantity: 1 });
+  else cart.push({ name, price, quantity: 1 });
   event.target.textContent = "Added";
   renderCart();
 });
