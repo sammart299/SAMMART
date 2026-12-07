@@ -1,6 +1,6 @@
 import { auth, db, storage } from "./firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { addDoc, collection, getDocs, query, where, serverTimestamp, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { addDoc, collection, getDocs, query, where, serverTimestamp, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const CLOUDINARY_CLOUD_NAME = "lhoyi9kt";
 const CLOUDINARY_UPLOAD_PRESET = "sammart_products";
@@ -241,8 +241,16 @@ cartButton.addEventListener("click", () => {
   if (!checkoutPanel.hidden) checkoutPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
   checkoutStatus.textContent = user ? "" : "Please sign in before placing a demo order.";
+  if (!user) return;
+  try {
+    const profile = await getDoc(doc(db, "users", user.uid));
+    const role = profile.exists() ? String(profile.data().role || "").trim().toLowerCase() : "";
+    if (role === "seller") await loadSellerProducts();
+  } catch (error) {
+    console.warn("Seller products could not be loaded:", error);
+  }
 });
 
 checkoutForm.addEventListener("submit", async event => {
