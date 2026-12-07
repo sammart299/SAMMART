@@ -92,11 +92,11 @@ service cloud.firestore {
         && request.resource.data.sellerId == request.auth.uid
         && request.resource.data.keys().hasAll([
           'sellerId', 'name', 'category', 'description',
-          'price', 'imageUrl', 'status', 'createdAt'
+          'price', 'imageUrl', 'active', 'status', 'createdAt'
         ])
         && request.resource.data.keys().hasOnly([
           'sellerId', 'name', 'category', 'description',
-          'price', 'imageUrl', 'status', 'createdAt'
+          'price', 'imageUrl', 'active', 'status', 'createdAt'
         ])
         && request.resource.data.name is string
         && request.resource.data.category is string
@@ -104,6 +104,8 @@ service cloud.firestore {
         && request.resource.data.price is number
         && request.resource.data.price > 0
         && request.resource.data.imageUrl is string
+        && request.resource.data.active is bool
+        && request.resource.data.active == true
         && request.resource.data.status == 'Active'
         && request.resource.data.createdAt == request.time;
 
@@ -112,9 +114,14 @@ service cloud.firestore {
           && resource.data.sellerId == request.auth.uid
           && request.resource.data.sellerId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'name', 'category', 'description', 'price', 'imageUrl', 'status'
+            'name', 'category', 'description', 'price', 'imageUrl', 'active', 'status'
           ])
-          && request.resource.data.status in ['Active', 'Inactive']);
+          && request.resource.data.active is bool
+          && request.resource.data.status in ['Active', 'Inactive']
+          && ((request.resource.data.active == true
+              && request.resource.data.status == 'Active')
+            || (request.resource.data.active == false
+              && request.resource.data.status == 'Inactive')));
 
       allow delete: if isAdmin()
         || (isSeller() && resource.data.sellerId == request.auth.uid);
