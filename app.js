@@ -1,6 +1,6 @@
 import { auth, db, storage } from "./firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { addDoc, collection, getDocs, query, where, serverTimestamp, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { addDoc, collection, getDocs, query, where, serverTimestamp, doc, updateDoc, getDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const CLOUDINARY_CLOUD_NAME = "lhoyi9kt";
 const CLOUDINARY_UPLOAD_PRESET = "sammart_products";
@@ -99,6 +99,47 @@ async function loadSellerProducts() {
         Number(product.price || 0).toFixed(2) + " · " +
         (product.active === false ? "Hidden" : "Visible in store");
       details.append(name, meta);
+      const actions = document.createElement("div");
+      actions.className = "seller-product-actions";
+
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", async () => {
+        const nextName = window.prompt("Product name:", product.name || "");
+        if (nextName === null) return;
+        const nextCategory = window.prompt("Category:", product.category || "");
+        if (nextCategory === null) return;
+        const nextPriceText = window.prompt("Price (₹):", String(product.price || ""));
+        if (nextPriceText === null) return;
+        const nextDescription = window.prompt("Description:", product.description || "");
+        if (nextDescription === null) return;
+        const nextPrice = Number(nextPriceText);
+        if (!nextName.trim() || !nextCategory.trim() || !nextDescription.trim() ||
+            !Number.isFinite(nextPrice) || nextPrice <= 0) {
+          sellerProductsStatus.textContent = "Enter a name, category, description and valid price.";
+          return;
+        }
+        edit.disabled = true;
+        sellerProductsStatus.textContent = "Saving product changes...";
+        try {
+          await updateDoc(doc(db, "products", item.id), {
+            name: nextName.trim(),
+            category: nextCategory.trim(),
+            price: nextPrice,
+            description: nextDescription.trim()
+          });
+          await Promise.all([loadSellerProducts(), loadProducts()]);
+          sellerProductsStatus.textContent = "Product updated successfully.";
+        } catch (error) {
+          console.error("Product edit failed:", error);
+          sellerProductsStatus.textContent = error.code === "permission-denied"
+            ? "Permission denied. Check the seller product update rule."
+            : "Could not edit this product. Please try again.";
+          edit.disabled = false;
+        }
+      });
+
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.textContent = product.active === false ? "Show in store" : "Hide from store";
@@ -119,7 +160,29 @@ async function loadSellerProducts() {
           toggle.disabled = false;
         }
       });
-      row.append(details, toggle);
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Delete this product permanently?")) return;
+        remove.disabled = true;
+        sellerProductsStatus.textContent = "Deleting product...";
+        try {
+          await deleteDoc(doc(db, "products", item.id));
+          await Promise.all([loadSellerProducts(), loadProducts()]);
+          sellerProductsStatus.textContent = "Product deleted.";
+        } catch (error) {
+          console.error("Product delete failed:", error);
+          sellerProductsStatus.textContent = error.code === "permission-denied"
+            ? "Permission denied. Check the seller product delete rule."
+            : "Could not delete this product. Please try again.";
+          remove.disabled = false;
+        }
+      });
+
+      actions.append(edit, toggle, remove);
+      row.append(details, actions);
       sellerProductsList.append(row);
     });
   } catch (error) {
