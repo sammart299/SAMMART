@@ -84,7 +84,7 @@ service cloud.firestore {
 
     match /products/{productId} {
       // Active products are public. Sellers can read their own products; admins can read all.
-      allow get, list: if resource.data.status == 'Active'
+      allow get, list: if resource.data.active == true
         || isAdmin()
         || (isSeller() && resource.data.sellerId == request.auth.uid);
 
