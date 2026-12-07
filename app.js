@@ -1,6 +1,6 @@
 import { auth, db, storage } from "./firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { addDoc, collection, getDocs, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { addDoc, collection, getDocs, query, where, serverTimestamp, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const CLOUDINARY_CLOUD_NAME = "lhoyi9kt";
 const CLOUDINARY_UPLOAD_PRESET = "sammart_products";
@@ -22,6 +22,8 @@ document.getElementById("year").textContent = new Date().getFullYear();
 const sellerProductForm = document.getElementById("seller-product-form");
 const productFormStatus = document.getElementById("product-form-status");
 const productSubmit = document.getElementById("product-submit");
+const sellerProductsList = document.getElementById("seller-products-list");
+const sellerProductsStatus = document.getElementById("seller-products-status");
 
 async function loadProducts() {
   try {
@@ -70,6 +72,64 @@ async function loadProducts() {
   }
 }
 
+async function loadSellerProducts() {
+  const user = auth.currentUser;
+  if (!user || !sellerProductsList) return;
+  sellerProductsList.replaceChildren();
+  sellerProductsStatus.textContent = "Loading your products...";
+  try {
+    const ownProducts = await getDocs(query(
+      collection(db, "products"),
+      where("sellerId", "==", user.uid)
+    ));
+    if (ownProducts.empty) {
+      sellerProductsStatus.textContent = "You have not added any products yet.";
+      return;
+    }
+    sellerProductsStatus.textContent = ownProducts.size + " product(s) in your seller account.";
+    ownProducts.docs.forEach(item => {
+      const product = item.data();
+      const row = document.createElement("article");
+      row.className = "seller-product-row";
+      const details = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = product.name || "Unnamed product";
+      const meta = document.createElement("small");
+      meta.textContent = (product.category || "General") + " · ₹" +
+        Number(product.price || 0).toFixed(2) + " · " +
+        (product.active === false ? "Hidden" : "Visible in store");
+      details.append(name, meta);
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.textContent = product.active === false ? "Show in store" : "Hide from store";
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try {
+          const nextActive = product.active === false;
+          await updateDoc(doc(db, "products", item.id), {
+            active: nextActive,
+            status: nextActive ? "Active" : "Inactive"
+          });
+          await Promise.all([loadSellerProducts(), loadProducts()]);
+        } catch (error) {
+          console.error("Product visibility update failed:", error);
+          sellerProductsStatus.textContent = error.code === "permission-denied"
+            ? "Permission denied. Check the seller product update rule."
+            : "Could not update this product. Please try again.";
+          toggle.disabled = false;
+        }
+      });
+      row.append(details, toggle);
+      sellerProductsList.append(row);
+    });
+  } catch (error) {
+    console.error("Could not load seller products:", error);
+    sellerProductsStatus.textContent = error.code === "permission-denied"
+      ? "Permission denied. Check the seller product read rule."
+      : "Could not load your products.";
+  }
+}
+
 async function uploadProductImage(file) {
   const data = new FormData();
   data.append("file", file);
@@ -113,7 +173,7 @@ if (sellerProductForm) sellerProductForm.addEventListener("submit", async event 
     });
     sellerProductForm.reset();
     productFormStatus.textContent = "Product added successfully.";
-    await loadProducts();
+    await Promise.all([loadProducts(), loadSellerProducts()]);
   } catch (error) {
     console.error("Product save failed:", error);
     productFormStatus.textContent = error.code === "permission-denied"
