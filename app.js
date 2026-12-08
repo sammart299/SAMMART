@@ -44,10 +44,19 @@ async function loadProducts() {
       card.className = "product-card";
       card.dataset.productName = p.name || "Product";
       card.dataset.productPrice = String(Number(p.price) || 0);
-      const img = document.createElement("img");
-      img.className = "product-photo";
-      img.src = p.imageUrl;
-      img.alt = p.name || "Product";
+      const imageUrls = Array.isArray(p.imageUrls) && p.imageUrls.length
+        ? p.imageUrls : (p.imageUrl ? [p.imageUrl] : []);
+      const gallery = document.createElement("div");
+      gallery.className = "product-gallery";
+      if (imageUrls.length) {
+        imageUrls.forEach((url, index) => {
+          const img = document.createElement("img");
+          img.className = index === 0 ? "product-photo" : "product-thumbnail";
+          img.src = url;
+          img.alt = (p.name || "Product") + " image " + (index + 1);
+          gallery.append(img);
+        });
+      }
       const info = document.createElement("div");
       info.className = "product-info";
       const category = document.createElement("span");
@@ -63,7 +72,7 @@ async function loadProducts() {
       button.type = "button";
       button.textContent = "Add to cart";
       info.append(category, title, price, button);
-      card.append(img, info);
+      card.append(gallery, info);
       grid.append(card);
     });
     document.getElementById("result-count").textContent = snapshot.size + " product(s)";
@@ -211,14 +220,16 @@ async function uploadProductImage(file) {
 if (sellerProductForm) sellerProductForm.addEventListener("submit", async event => {
   event.preventDefault();
   const user = auth.currentUser;
-  const file = document.getElementById("product-image").files[0];
+  const files = [...document.getElementById("product-image").files];
   const name = document.getElementById("product-name").value.trim();
   const category = document.getElementById("product-category").value.trim();
   const price = Number(document.getElementById("product-price").value);
   const description = document.getElementById("product-description").value.trim();
   if (!user) { productFormStatus.textContent = "Please sign in first."; return; }
-  if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    productFormStatus.textContent = "Choose a JPG, PNG or WebP image under 5 MB.";
+  if (!files.length || files.length > 4 || files.some(file =>
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size > 5 * 1024 * 1024)) {
+    productFormStatus.textContent = "Choose 1 to 4 JPG, PNG or WebP images. Each image must be under 5 MB.";
     return;
   }
   if (!name || !category || !description || !Number.isFinite(price) || price <= 0) {
@@ -226,12 +237,13 @@ if (sellerProductForm) sellerProductForm.addEventListener("submit", async event 
     return;
   }
   productSubmit.disabled = true;
-  productFormStatus.textContent = "Uploading product image...";
+  productFormStatus.textContent = "Uploading product images...";
   try {
-    const imageUrl = await uploadProductImage(file);
-    productFormStatus.textContent = "Image uploaded. Saving product details...";
+    const imageUrls = await Promise.all(files.map(uploadProductImage));
+    productFormStatus.textContent = "Images uploaded. Saving product details...";
     await addDoc(collection(db, "products"), {
-      sellerId: user.uid, name, category, description, price, imageUrl,
+      sellerId: user.uid, name, category, description, price,
+      imageUrl: imageUrls[0], imageUrls,
       active: true, status: "Active", createdAt: serverTimestamp()
     });
     sellerProductForm.reset();
